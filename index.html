@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4096</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+  <!-- CrazyGames SDK -->
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <style>
+    :root {
+      --tile-size: 90px;
+      --gap: 12px;
+      --primary-text: #f8fafc;
+      --secondary-text: #94a3b8;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background: #0f172a;
+      color: var(--primary-text);
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      overflow-x: hidden;
+    }
+    .game-wrap { max-width: 980px; margin: 32px auto; padding: 0 16px; }
+    .board { display: grid; background: rgba(255,255,255,0.06); padding: var(--gap); border-radius: 12px; }
+    .controls .btn { min-width: 110px; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .controls .btn:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    .tile {
+      width: var(--tile-size); height: var(--tile-size); display: flex; align-items: center; justify-content: center;
+      border-radius: 8px; font-weight: 700; font-size: 20px; color: #1e293b; box-shadow: 0 6px 14px rgba(2,6,23,0.6);
+      transition: all 0.16s ease; animation: pop 0.2s ease-in;
+    }
+    .tile.small { font-size: 14px; }
+    .cell { width: var(--tile-size); height: var(--tile-size); background: rgba(255,255,255,0.03); border-radius: 8px; }
+    .top-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .score-card {
+      background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+      padding: 12px; border-radius: 10px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .theme-btn { min-width: 70px; }
+    /* Enhanced tile colors */
+    .t-2 { background: linear-gradient(135deg, #f3e9db, #e6d4c5); }
+    .t-4 { background: linear-gradient(135deg, #f7d8b6, #e6b99a); }
+    .t-8 { background: linear-gradient(135deg, #f3b27a, #e6925a); }
+    .t-16 { background: linear-gradient(135deg, #f08d4a, #d9723b); color: #fff; }
+    .t-32 { background: linear-gradient(135deg, #ec6f47, #d45a3a); color: #fff; }
+    .t-64 { background: linear-gradient(135deg, #e94d3a, #c93b2e); color: #fff; }
+    .t-128 { background: linear-gradient(135deg, #f6c970, #e6b45e); color: #1e293b; font-size: 18px; }
+    .t-256 { background: linear-gradient(135deg, #f3c04e, #e6a83d); color: #1e293b; }
+    .t-512 { background: linear-gradient(135deg, #f0b400, #d99e00); color: #1e293b; }
+    .t-1024 { background: linear-gradient(135deg, #b28aff, #9a6ef6); color: #fff; }
+    .t-2048 { background: linear-gradient(135deg, #8b5cf6, #7442e6); color: #fff; }
+    .t-4096 { background: linear-gradient(135deg, #7c3aed, #6126c9); color: #fff; }
+    .locked { outline: 3px solid rgba(255,255,255,0.2); opacity: 0.8; }
+    .overlay {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, rgba(2,6,23,0.8), rgba(30,41,59,0.8)); z-index: 50;
+      animation: fadeIn 0.3s ease-in;
+    }
+    .badge-power {
+      background: rgba(255,255,255,0.1); padding: 6px 10px; border-radius: 6px; font-size: 14px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .power-up-card {
+      background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+      border-radius: 10px; padding: 15px; transition: transform 0.2s ease;
+    }
+    .power-up-card:hover { transform: translateY(-3px); }
+    .progress { height: 8px; background: rgba(255,255,255,0.1); }
+    .progress-bar { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+    @keyframes pop {
+      0% { transform: scale(0.8); } 100% { transform: scale(1); }
+    }
+    @keyframes fadeIn {
+      0% { opacity: 0; } 100% { opacity: 1; }
+    }
+    .form-select {
+      background: rgba(255,255,255,0.1); color: var(--primary-text); border-color: rgba(255,255,255,0.2);
+    }
+    .form-select:focus { border-color: #60a5fa; box-shadow: 0 0 0 0.2rem rgba(59,130,246,0.5); }
+    @media (max-width: 700px) {
+      :root { --tile-size: 64px; --gap: 8px; }
+      .tile { font-size: 14px; }
+      .controls .btn { min-width: auto; font-size: 14px; padding: 6px 12px; }
+      .game-wrap { margin: 16px auto; padding: 0 8px; }
+      .score-card { padding: 8px; }
+    }
+    @media (max-width: 500px) {
+      :root { --tile-size: 50px; --gap: 6px; }
+      .tile { font-size: 12px; }
+      .top-row { flex-direction: column; gap: 8px; }
+      .score-card { padding: 6px; font-size: 14px; }
+      .power-up-card { padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container game-wrap">
+    <div class="top-row">
+      <div>
+        <h2 class="mb-0">4096</h2>
+        <small>Slide tiles. Reach <strong>4096</strong>. Power-ups & obstacles included.</small>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <div class="score-card">
+          <div style="font-size:12px;color:var(--secondary-text);">Score</div>
+          <div id="score" style="font-size:20px">0</div>
+        </div>
+        <div class="score-card">
+          <div style="font-size:12px;color:var(--secondary-text);">Best</div>
+          <div id="best" style="font-size:20px">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-8">
+        <div class="d-flex justify-content-between mb-2 flex-wrap gap-2">
+          <div class="d-flex gap-2 flex-wrap">
+            <button id="newGame" class="btn btn-outline-light" style="background: linear-gradient(90deg, #3b82f6, #60a5fa);">New Game</button>
+            <select id="gridSize" class="form-select form-select-sm" style="width:110px">
+              <option value="4">4 × 4</option>
+              <option value="5">5 × 5</option>
+              <option value="6">6 × 6</option>
+            </select>
+            <select id="theme" class="form-select form-select-sm" style="width:140px">
+              <option value="classic">Classic</option>
+              <option value="space">Space</option>
+              <option value="gems">Gems</option>
+            </select>
+          </div>
+          <div class="d-flex gap-2 controls flex-wrap">
+            <button id="undo" class="btn btn-light" style="background: linear-gradient(90deg, #10b981, #34d399);"><i class="bi bi-arrow-counterclockwise me-1"></i>Undo</button>
+            <button id="bomb" class="btn btn-danger" style="background: linear-gradient(90deg, #ef4444, #f87171);"><i class="bi bi-bomb me-1"></i>Tile Bomb</button>
+            <button id="lockTiles" class="btn btn-secondary" style="background: linear-gradient(90deg, #6b7280, #9ca3af);"><i class="bi bi-lock me-1"></i>Add Locks</button>
+          </div>
+        </div>
+        <div id="boardWrap" class="p-3 rounded-3" style="background:rgba(255,255,255,0.03);box-shadow:0 4px 12px rgba(0,0,0,0.2);">
+          <div id="board" class="board mx-auto" style="grid-template-columns: repeat(4, var(--tile-size)); grid-template-rows: repeat(4, var(--tile-size)); gap:var(--gap)"></div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="card bg-transparent border-light" style="box-shadow:0 4px 12px rgba(0,0,0,0.2);">
+          <div class="card-body">
+            <h5 style="color: aliceblue;">Power-Ups</h5>
+            <p class="small" style="color: aliceblue;">Use these strategically — they are limited.</p>
+            <div class="d-flex flex-column gap-3">
+              <div class="power-up-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="d-flex align-items-center">
+                    <i class="bi bi-arrow-counterclockwise me-2" style="font-size:20px;color:#34d399;"></i>
+                    <div style="color: aliceblue;"><strong>Undo</strong><div class="small">Revert last move</div></div>
+                  </div>
+                  <div class="badge-power" id="undoCount">3</div>
+                </div>
+                <div class="progress"><div class="progress-bar" style="width: calc(3/3 * 100%);"></div></div>
+              </div>
+              <div class="power-up-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="d-flex align-items-center">
+                    <i class="bi bi-bomb me-2" style="font-size:20px;color:#f87171;"></i>
+                    <div style="color: aliceblue;"><strong>Tile Bomb</strong><div class="small">Remove a random tile</div></div>
+                  </div>
+                  <div class="badge-power" id="bombCount">2</div>
+                </div>
+                <div class="progress"><div class="progress-bar" style="width: calc(2/2 * 100%);"></div></div>
+              </div>
+              <div class="power-up-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="d-flex align-items-center">
+                    <i class="bi bi-lock me-2" style="font-size:20px;color:#9ca3af;"></i>
+                    <div style="color: aliceblue;"><strong>Locks</strong><div class="small">Add locked tiles (3 turns to unlock)</div></div>
+                  </div>
+                  <div class="badge-power" id="lockCount">1</div>
+                </div>
+                <div class="progress"><div class="progress-bar" style="width: calc(1/1 * 100%);"></div></div>
+              </div>
+            </div>
+            <hr style="border-color: rgba(255,255,255,0.2);">
+            <h6 style="color: aliceblue;">How to Play</h6>
+            <ul class="small" style="color: aliceblue;">
+              <li>Use arrow keys, mouse drag, or swipe (mobile) to slide tiles.</li>
+              <li>Merging equal tiles doubles the number.</li>
+              <li>Use power-ups when stuck.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-2 text-center small" style="color: var(--secondary-text);">BlueDragon.</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+  <script>
+    'use strict';
+
+    const state = {
+      size: 4,
+      board: [],
+      score: 0,
+      best: 0,
+      history: [],
+      undoCount: 3,
+      bombCount: 2,
+      lockCount: 1,
+      lockedMap: {},
+      theme: 'classic'
+    };
+
+    const boardEl = document.getElementById('board');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const newGameBtn = document.getElementById('newGame');
+    const gridSizeSel = document.getElementById('gridSize');
+    const undoBtn = document.getElementById('undo');
+    const bombBtn = document.getElementById('bomb');
+    const lockBtn = document.getElementById('lockTiles');
+    const undoCountEl = document.getElementById('undoCount');
+    const bombCountEl = document.getElementById('bombCount');
+    const lockCountEl = document.getElementById('lockCount');
+    const themeSel = document.getElementById('theme');
+
+    // Prevent default scroll behaviors
+    window.addEventListener("wheel", (event) => event.preventDefault(), { passive: false });
+    window.addEventListener("keydown", (event) => {
+      if (["ArrowUp", "ArrowDown", " ", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        event.preventDefault();
+      }
+    });
+
+    // CrazyGames SDK initialization
+    async function initSDK() {
+      try {
+        await window.CrazyGames.SDK.init();
+        console.log('CrazyGames SDK initialized');
+        // Show banner ad
+        try {
+          await window.CrazyGames.SDK.banner.requestBanner({
+            id: 'banner1',
+            width: 728,
+            height: 90
+          });
+        } catch (e) {
+          console.error('Banner ad failed:', e);
+        }
+      } catch (e) {
+        console.error('SDK initialization failed:', e);
+      }
+    }
+    initSDK();
+
+    function init(size=4) {
+      state.size = size;
+      state.board = Array.from({length:size}, ()=>Array(size).fill(0));
+      state.score = 0;
+      state.history = [];
+      state.lockedMap = {};
+      state.undoCount = 3;
+      state.bombCount = 2;
+      state.lockCount = 1;
+      const bestKey = 'best_'+size;
+      state.best = parseInt(localStorage.getItem(bestKey) || '0');
+      bestEl.textContent = state.best;
+      renderBoardGrid();
+      spawnRandom();
+      spawnRandom();
+      saveHistory();
+      updateUI();
+      window.CrazyGames.SDK.game.gameplayStart();
+    }
+
+    function renderBoardGrid() {
+      boardEl.style.gridTemplateColumns = `repeat(${state.size}, var(--tile-size))`;
+      boardEl.style.gridTemplateRows = `repeat(${state.size}, var(--tile-size))`;
+      boardEl.innerHTML = '';
+      for(let r=0;r<state.size;r++) {
+        for(let c=0;c<state.size;c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.r = r; cell.dataset.c = c;
+          boardEl.appendChild(cell);
+        }
+      }
+      renderTiles();
+    }
+
+    function renderTiles() {
+      const cells = boardEl.querySelectorAll('.cell');
+      cells.forEach(cell=>cell.innerHTML='');
+      for(let r=0;r<state.size;r++) {
+        for(let c=0;c<state.size;c++) {
+          const v = state.board[r][c];
+          const lockedKey = key(r,c);
+          if(v>0) {
+            const tile = document.createElement('div');
+            tile.className = 'tile t-'+v;
+            if(v>=1024) tile.classList.add('small');
+            tile.textContent = v;
+            if(state.lockedMap[lockedKey]) {
+              tile.classList.add('locked');
+              const lockBadge = document.createElement('div');
+              lockBadge.style.position='absolute'; lockBadge.style.marginTop='-6px'; lockBadge.style.marginLeft='6px';
+              lockBadge.style.fontSize='12px'; lockBadge.style.color='var(--primary-text)';
+              lockBadge.textContent = 'L:'+state.lockedMap[lockedKey];
+              tile.appendChild(lockBadge);
+            }
+            cells[r*state.size + c].appendChild(tile);
+          }
+        }
+      }
+      // Update progress bars
+      document.querySelector('.power-up-card:nth-child(1) .progress-bar').style.width = `calc(${state.undoCount}/3 * 100%)`;
+      document.querySelector('.power-up-card:nth-child(2) .progress-bar').style.width = `calc(${state.bombCount}/2 * 100%)`;
+      document.querySelector('.power-up-card:nth-child(3) .progress-bar').style.width = `calc(${state.lockCount}/1 * 100%)`;
+    }
+
+    function key(r,c) { return `${r},${c}`; }
+
+    function spawnRandom() {
+      const empties = [];
+      for(let r=0;r<state.size;r++)for(let c=0;c<state.size;c++) if(state.board[r][c]===0) empties.push([r,c]);
+      if(empties.length===0) return false;
+      const [r,c] = empties[Math.floor(Math.random()*empties.length)];
+      const v = Math.random()<0.9 ? (Math.random()<0.9 ? 2 : 4) : 8;
+      state.board[r][c] = v;
+      return true;
+    }
+
+    function saveHistory() {
+      const snapshot = {
+        board: state.board.map(row=>row.slice()),
+        score: state.score,
+        lockedMap: Object.assign({}, state.lockedMap),
+        undoCount: state.undoCount,
+        bombCount: state.bombCount,
+        lockCount: state.lockCount
+      };
+      state.history.push(snapshot);
+      if(state.history.length>10) state.history.shift();
+    }
+
+    function undo() {
+      if(state.undoCount<=0) return;
+      if(state.history.length<2) return;
+      state.history.pop();
+      const prev = state.history.pop();
+      if(!prev) return;
+      state.board = prev.board.map(r=>r.slice());
+      state.score = prev.score;
+      state.lockedMap = Object.assign({}, prev.lockedMap);
+      state.undoCount = prev.undoCount;
+      state.bombCount = prev.bombCount;
+      state.lockCount = prev.lockCount;
+      updateUI(); renderTiles();
+    }
+
+    function useBomb() {
+      if(state.bombCount<=0) return;
+      const tiles = [];
+      for(let r=0;r<state.size;r++)for(let c=0;c<state.size;c++) if(state.board[r][c]>0) tiles.push([r,c]);
+      if(tiles.length===0) return;
+      const [r,c] = tiles[Math.floor(Math.random()*tiles.length)];
+      state.board[r][c]=0;
+      delete state.lockedMap[key(r,c)];
+      state.bombCount--;
+      saveHistory();
+      spawnRandom();
+      updateUI(); renderTiles();
+    }
+
+    function addLocks() {
+      if(state.lockCount<=0) return;
+      const candidates = [];
+      for(let r=0;r<state.size;r++)for(let c=0;c<state.size;c++) if(state.board[r][c]>0 && !state.lockedMap[key(r,c)]) candidates.push([r,c]);
+      if(candidates.length===0) return;
+      const count = Math.min(3, candidates.length);
+      for(let i=0;i<count;i++) {
+        const idx = Math.floor(Math.random()*candidates.length);
+        const [r,c] = candidates.splice(idx,1)[0];
+        state.lockedMap[key(r,c)] = 3;
+      }
+      state.lockCount--;
+      saveHistory(); renderTiles(); updateUI();
+    }
+
+    function moveLeft() {
+      let moved=false; let scoreAdd=0;
+      for(let r=0;r<state.size;r++) {
+        const row = state.board[r].slice();
+        const nonZero = row.filter(v=>v!==0);
+        const newRow = [];
+        let i=0;
+        while(i<nonZero.length) {
+          if(i<nonZero.length-1 && nonZero[i]===nonZero[i+1]) {
+            let origIndices = [];
+            let found=0;
+            for(let c=0;c<state.size && found<2;c++) {
+              if(row[c]===nonZero[i] && found===0 || row[c]===nonZero[i+1] && found===1) {
+                origIndices.push(c); found++;
+              }
+            }
+            const locked1 = state.lockedMap[key(r, origIndices[0])];
+            const locked2 = origIndices[1] ? state.lockedMap[key(r, origIndices[1])] : false;
+            if(locked1 || locked2) {
+              newRow.push(nonZero[i]);
+              i++;
+            } else {
+              newRow.push(nonZero[i]*2);
+              scoreAdd += nonZero[i]*2;
+              i+=2;
+            }
+          } else {
+            newRow.push(nonZero[i]);
+            i++;
+          }
+        }
+        while(newRow.length<state.size) newRow.push(0);
+        if(JSON.stringify(state.board[r])!==JSON.stringify(newRow)) moved=true;
+        state.board[r]=newRow;
+      }
+      if(moved) {
+        state.score += scoreAdd;
+        decrementLocks();
+        spawnRandom();
+        updateUI();
+        renderTiles();
+        checkGameOver();
+      }
+      return moved;
+    }
+
+    function moveRight() {
+      for(let r=0;r<state.size;r++) state.board[r].reverse();
+      const moved = moveLeft();
+      for(let r=0;r<state.size;r++) state.board[r].reverse();
+      return moved;
+    }
+
+    function moveUp() {
+      state.board = transpose(state.board);
+      const moved = moveLeft();
+      state.board = transpose(state.board);
+      return moved;
+    }
+
+    function moveDown() {
+      state.board = transpose(state.board);
+      const moved = moveRight();
+      state.board = transpose(state.board);
+      return moved;
+    }
+
+    function transpose(m) {
+      const n = m.length; const out = Array.from({length:n}, ()=>Array(n).fill(0));
+      for(let r=0;r<n;r++) for(let c=0;c<n;c++) out[c][r]=m[r][c];
+      return out;
+    }
+
+    function decrementLocks() {
+      for(const k in state.lockedMap) {
+        state.lockedMap[k]--;
+        if(state.lockedMap[k]<=0) delete state.lockedMap[k];
+      }
+    }
+
+    function updateUI() {
+      scoreEl.textContent = state.score;
+      const bestKey = 'best_'+state.size;
+      if(state.score>state.best) {
+        state.best = state.score;
+        localStorage.setItem(bestKey, state.best);
+      }
+      bestEl.textContent = state.best;
+      undoCountEl.textContent = state.undoCount;
+      bombCountEl.textContent = state.bombCount;
+      lockCountEl.textContent = state.lockCount;
+    }
+
+    function checkGameOver() {
+      for(let r=0;r<state.size;r++)for(let c=0;c<state.size;c++) if(state.board[r][c]>=4096) {
+        window.CrazyGames.SDK.game.happytime();
+        return showEnd(true);
+      }
+      if(!hasMoves()) showEnd(false);
+    }
+
+    function hasMoves() {
+      for(let r=0;r<state.size;r++)for(let c=0;c<state.size;c++) {
+        if(state.board[r][c]===0) return true;
+        if(c<state.size-1 && state.board[r][c]===state.board[r][c+1]) return true;
+        if(r<state.size-1 && state.board[r][c]===state.board[r+1][c]) return true;
+      }
+      return false;
+    }
+
+    function showEnd(win) {
+      window.CrazyGames.SDK.game.gameplayStop();
+      const overlay = document.createElement('div'); overlay.className='overlay';
+      const card = document.createElement('div'); card.className='card p-4';
+      const body = document.createElement('div'); body.className='card-body text-center';
+      body.innerHTML = `<h3>${win ? 'You reached 4096!' : 'No moves left'}</h3><p>Score: ${state.score}</p>`;
+      const btn = document.createElement('button'); btn.className='btn btn-primary mt-2'; btn.textContent='New Game';
+      btn.style.background = 'linear-gradient(90deg, #3b82f6, #60a5fa)';
+      btn.onclick = async () => {
+        document.body.removeChild(overlay);
+        try {
+          await window.CrazyGames.SDK.ad.requestAd("midgame");
+        } catch (e) {
+          console.error('Ad request failed:', e);
+        }
+        init(state.size);
+      };
+      body.appendChild(btn); card.appendChild(body); overlay.appendChild(card); document.body.appendChild(overlay);
+    }
+
+    // Input handling: Arrow keys
+    window.addEventListener('keydown', (e) => {
+      let moved = false;
+      if(e.key==='ArrowUp') moved = moveUp();
+      if(e.key==='ArrowDown') moved = moveDown();
+      if(e.key==='ArrowLeft') moved = moveLeft();
+      if(e.key==='ArrowRight') moved = moveRight();
+      if(moved) {
+        renderTiles(); updateUI(); checkGameOver();
+      }
+    });
+
+    // Touch and Mouse swipe support
+    let startX=0, startY=0, isMouseDown=false;
+    const handleStart = (clientX, clientY) => {
+      startX = clientX;
+      startY = clientY;
+    };
+    const handleEnd = (clientX, clientY) => {
+      const dx = clientX - startX;
+      const dy = clientY - startY;
+      let moved = false;
+      if(Math.abs(dx) > 30 || Math.abs(dy) > 30) {
+        if(Math.abs(dx) > Math.abs(dy)) {
+          if(dx > 0) moved = moveRight();
+          else moved = moveLeft();
+        } else {
+          if(dy > 0) moved = moveDown();
+          else moved = moveUp();
+        }
+      }
+      if(moved) {
+        renderTiles(); updateUI(); checkGameOver();
+      }
+    };
+
+    // Touch events
+    window.addEventListener('touchstart', e => handleStart(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+    window.addEventListener('touchend', e => handleEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+
+    // Mouse events
+    window.addEventListener('mousedown', e => {
+      isMouseDown = true;
+      handleStart(e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', e => {
+      if(isMouseDown) {
+        // Optional: show drag preview if needed
+      }
+    });
+    window.addEventListener('mouseup', e => {
+      if(isMouseDown) {
+        isMouseDown = false;
+        handleEnd(e.clientX, e.clientY);
+      }
+    });
+
+    // Buttons
+    newGameBtn.addEventListener('click', () => init(parseInt(gridSizeSel.value)));
+    gridSizeSel.addEventListener('change', () => init(parseInt(gridSizeSel.value)));
+    undoBtn.addEventListener('click', () => { if(state.undoCount>0) { undo(); renderTiles(); updateUI(); } });
+    bombBtn.addEventListener('click', () => { if(state.bombCount>0) { useBomb(); } });
+    lockBtn.addEventListener('click', () => { if(state.lockCount>0) addLocks(); });
+
+    themeSel.addEventListener('change', () => { state.theme = themeSel.value; applyTheme(); });
+
+    function applyTheme() {
+      const t = state.theme;
+      if(t==='space') document.body.style.background='linear-gradient(180deg,#030517,#08102b)';
+      else if(t==='gems') document.body.style.background='linear-gradient(180deg,#021312,#063b3a)';
+      else document.body.style.background='#0f172a';
+    }
+
+    // Init
+    init(4);
+    applyTheme();
+  </script>
+</body>
+</html>
